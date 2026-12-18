@@ -1,122 +1,122 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import { AlertCircle } from "lucide-react";
+import Header from "./components/Header";
+import ProfileBanner from "./components/ProfileBanner";
+import StatsGrid from "./components/StatsGrid";
+import ChartsSection from "./components/ChartsSection";
+import RepoTable from "./components/RepoTable";
+import "./App.css";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [username, setUsername] = useState("Asmar255");
+  const [profile, setProfile] = useState(null);
+  const [repos, setRepos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchGitHubData() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const [profileRes, reposRes] = await Promise.all([
+          fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, {
+            signal: controller.signal,
+          }),
+          fetch(
+            `https://api.github.com/users/${encodeURIComponent(
+              username
+            )}/repos?per_page=100&sort=updated`,
+            { signal: controller.signal }
+          ),
+        ]);
+
+        if (profileRes.status === 404) {
+          throw new Error(`User "${username}" was not found on GitHub.`);
+        }
+        if (profileRes.status === 403 || reposRes.status === 403) {
+          throw new Error(
+            "GitHub API rate limit reached (60 requests/hour). Please try again shortly."
+          );
+        }
+        if (!profileRes.ok || !reposRes.ok) {
+          throw new Error("Could not load GitHub data right now. Please try again.");
+        }
+
+        const [profileData, reposData] = await Promise.all([
+          profileRes.json(),
+          reposRes.json(),
+        ]);
+
+        setProfile(profileData);
+        setRepos(Array.isArray(reposData) ? reposData : []);
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setError(err.message);
+        setProfile(null);
+        setRepos([]);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchGitHubData();
+    return () => controller.abort();
+  }, [username]);
+
+  const totalStars = repos.reduce((sum, repo) => sum + repo.stargazers_count, 0);
+  const totalForks = repos.reduce((sum, repo) => sum + repo.forks_count, 0);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <Header onSearch={setUsername} loading={loading} />
 
-      <div className="ticks"></div>
+      <main className="container main-content">
+        {loading && (
+          <div className="card status-card">
+            <div className="spinner" aria-hidden="true" />
+            <p className="status-text">Loading GitHub data for @{username}...</p>
+          </div>
+        )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        {!loading && error && (
+          <div className="error-banner" role="alert">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {!loading && !error && profile && (
+          <>
+            <section className="overview-section" aria-label="Developer Profile and Key Metrics">
+              <ProfileBanner profile={profile} />
+              <StatsGrid
+                profile={profile}
+                totalStars={totalStars}
+                totalForks={totalForks}
+              />
+            </section>
+
+            {repos.length === 0 ? (
+              <div className="card empty-state">
+                @{profile.login} has no public repositories yet.
+              </div>
+            ) : (
+              <>
+                <ChartsSection repos={repos} />
+                <RepoTable repos={repos} />
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
 }
 
-export default App
+export default App;
